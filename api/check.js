@@ -8,6 +8,10 @@ export default async function handler(req, res) {
     return res.status(400).json({ error: 'Missing CV or job' });
   }
 
+  if (!process.env.ANTHROPIC_API_KEY) {
+    return res.status(500).json({ error: 'No API key found on the server' });
+  }
+
   const prompt = `You are a friendly, honest careers coach helping a young person with little experience. Compare the CV to the job advert.
 
 Return ONLY valid JSON in this exact shape, with no other text:
@@ -26,7 +30,7 @@ ${job}`;
       method: 'POST',
       headers: {
         'content-type': 'application/json',
-        'x-api-key': process.env.ANTHROPIC_API_KEY,
+        'x-api-key': process.env.ANTHROPIC_API_KEY.trim(),
         'anthropic-version': '2023-06-01'
       },
       body: JSON.stringify({
@@ -37,10 +41,15 @@ ${job}`;
     });
 
     const data = await response.json();
+
+    if (!response.ok) {
+      return res.status(500).json({ error: 'Anthropic said: ' + (data.error ? data.error.message : response.status) });
+    }
+
     const text = data.content[0].text;
     const clean = text.replace(/```json|```/g, '').trim();
     return res.status(200).json(JSON.parse(clean));
   } catch (err) {
-    return res.status(500).json({ error: 'AI request failed' });
+    return res.status(500).json({ error: 'Code problem: ' + err.message });
   }
 }
