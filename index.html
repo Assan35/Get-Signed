@@ -61,7 +61,7 @@
       document.getElementById('bullets').innerHTML = data.bullets.map(x => '<li>' + x + '</li>').join('');
       document.getElementById('result').style.display = 'block';
     } catch (e) {
-      alert('Something went wrong. Try again.');
+alert(e.message);
     }
     btn.disabled = false; btn.textContent = 'Check my CV';
   });
