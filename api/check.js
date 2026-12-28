@@ -46,7 +46,7 @@ ${job}`;
       return res.status(500).json({ error: 'Anthropic said: ' + (data.error ? data.error.message : response.status) });
     }
 
-    const text = data.content[0].text;
+   const text = data.content.find(b => b.type === 'text').text;
     const clean = text.replace(/```json|```/g, '').trim();
     return res.status(200).json(JSON.parse(clean));
   } catch (err) {
