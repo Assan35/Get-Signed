@@ -1,4 +1,6 @@
-
+<!DOCTYPE html>
+<html lang="en">
+<head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Get Signed</title>
@@ -7,13 +9,17 @@
   body { margin: 0; font-family: -apple-system, Segoe UI, Roboto, sans-serif; background: #0d0d0f; color: #f5f5f7; }
   .wrap { max-width: 720px; margin: 0 auto; padding: 32px 20px 80px; }
   h1 { font-size: 40px; margin: 0 0 6px; letter-spacing: -1px; }
-  .tag { color: #9a9aa5; margin: 0 0 28px; }
+  .tag { color: #a5a5b0; margin: 0 0 28px; }
   label { display: block; font-weight: 600; margin: 18px 0 6px; }
-  textarea { width: 100%; min-height: 160px; padding: 12px; border-radius: 10px; border: 1px solid #2a2a31; background: #17171b; color: #f5f5f7; font-size: 15px; }
-  button { margin-top: 20px; width: 100%; padding: 16px; font-size: 17px; font-weight: 700; border: 0; border-radius: 10px; background: #7c5cff; color: white; cursor: pointer; }
+  textarea { width: 100%; min-height: 160px; padding: 12px; border-radius: 10px; border: 1px solid #2a2a31; background: #17171b; color: #f5f5f7; font: inherit; font-size: 16px; }
+  .drop { display: block; margin: 0 0 10px; padding: 22px; text-align: center; border: 2px dashed #4a4a57; border-radius: 10px; cursor: pointer; font-weight: 600; }
+  .drop:hover, .drop.over, .drop:focus-within { border-color: #9d85ff; background: #17171b; }
+  .drop input { position: absolute; opacity: 0; width: 1px; height: 1px; }
+  .note { color: #a5a5b0; font-size: 14px; margin: 0 0 10px; }
+  button { margin-top: 20px; width: 100%; padding: 16px; font-size: 17px; font-weight: 700; border: 0; border-radius: 10px; background: #6f4ef2; color: white; cursor: pointer; }
   button:disabled { opacity: .5; }
   #result { margin-top: 28px; padding: 20px; border-radius: 12px; background: #17171b; border: 1px solid #2a2a31; display: none; }
-  .score { font-size: 56px; font-weight: 800; color: #7c5cff; }
+  .score { font-size: 56px; font-weight: 800; color: #9d85ff; }
   h3 { margin: 22px 0 8px; }
   li { margin-bottom: 8px; line-height: 1.4; }
 </style>
@@ -23,8 +29,13 @@
   <h1>Get Signed</h1>
   <p class="tag">Get signed. Get the job.</p>
 
-  <label for="cv">Paste your CV</label>
-  <textarea id="cv" placeholder="Paste the text of your CV here"></textarea>
+  <label for="cv">Your CV</label>
+  <label class="drop" id="drop">
+    Upload your CV (PDF or Word)
+    <input type="file" id="file" accept=".pdf,.docx,.txt">
+  </label>
+  <p class="note" id="status" role="status">Or paste the text in the box below.</p>
+  <textarea id="cv" placeholder="Your CV text appears here"></textarea>
 
   <label for="job">Paste the job advert</label>
   <textarea id="job" placeholder="Paste the job description here"></textarea>
@@ -41,12 +52,75 @@
   </div>
 </div>
 
+<script src="https://cdn.jsdelivr.net/npm/pdfjs-dist@3.11.174/build/pdf.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/mammoth@1.8.0/mammoth.browser.min.js"></script>
 <script>
-  const btn = document.getElementById('go');
+  const $ = id => document.getElementById(id);
+
+  async function readPdf(buffer) {
+    pdfjsLib.GlobalWorkerOptions.workerSrc = 'https://cdn.jsdelivr.net/npm/pdfjs-dist@3.11.174/build/pdf.worker.min.js';
+    const pdf = await pdfjsLib.getDocument({ data: buffer }).promise;
+    let text = '';
+    for (let i = 1; i <= pdf.numPages; i++) {
+      const page = await pdf.getPage(i);
+      const content = await page.getTextContent();
+      text += content.items.map(x => x.str + (x.hasEOL ? '\n' : '')).join('') + '\n';
+    }
+    return text;
+  }
+
+  async function loadFile(file) {
+    if (!file) return;
+    const name = file.name.toLowerCase();
+    $('status').textContent = 'Reading ' + file.name + '...';
+    try {
+      let text;
+      if (name.endsWith('.pdf')) {
+        text = await readPdf(await file.arrayBuffer());
+      } else if (name.endsWith('.docx')) {
+        text = (await mammoth.extractRawText({ arrayBuffer: await file.arrayBuffer() })).value;
+      } else if (name.endsWith('.txt')) {
+        text = await file.text();
+      } else {
+        $('status').textContent = 'Please use a PDF or a Word .docx file.';
+        return;
+      }
+      if (!text.trim()) {
+        $('status').textContent = 'No text found. That file may be a scan or a picture. Paste your CV text instead.';
+        return;
+      }
+      $('cv').value = text.trim();
+      $('status').textContent = 'Loaded ' + file.name + '. Check it looks right below.';
+    } catch (e) {
+      $('status').textContent = 'Could not read that file. Paste your CV text instead.';
+    }
+  }
+
+  $('file').addEventListener('change', e => {
+    loadFile(e.target.files[0]);
+    e.target.value = '';
+  });
+  $('drop').addEventListener('dragover', e => { e.preventDefault(); $('drop').classList.add('over'); });
+  $('drop').addEventListener('dragleave', () => $('drop').classList.remove('over'));
+  $('drop').addEventListener('drop', e => {
+    e.preventDefault();
+    $('drop').classList.remove('over');
+    loadFile(e.dataTransfer.files[0]);
+  });
+
+  function fill(id, items) {
+    $(id).replaceChildren(...items.map(x => {
+      const li = document.createElement('li');
+      li.textContent = x;
+      return li;
+    }));
+  }
+
+  const btn = $('go');
   btn.addEventListener('click', async () => {
-    const cv = document.getElementById('cv').value.trim();
-    const job = document.getElementById('job').value.trim();
-    if (!cv || !job) { alert('Paste both your CV and the job advert.'); return; }
+    const cv = $('cv').value.trim();
+    const job = $('job').value.trim();
+    if (!cv || !job) { alert('Add both your CV and the job advert.'); return; }
     btn.disabled = true; btn.textContent = 'Checking...';
     try {
       const res = await fetch('/api/check', {
@@ -56,12 +130,13 @@
       });
       const data = await res.json();
       if (data.error) throw new Error(data.error);
-      document.getElementById('score').textContent = data.score + '%';
-      document.getElementById('missing').innerHTML = data.missing.map(x => '<li>' + x + '</li>').join('');
-      document.getElementById('bullets').innerHTML = data.bullets.map(x => '<li>' + x + '</li>').join('');
-      document.getElementById('result').style.display = 'block';
+      $('score').textContent = data.score + '%';
+      fill('missing', data.missing);
+      fill('bullets', data.bullets);
+      $('result').style.display = 'block';
+      $('result').scrollIntoView({ behavior: 'smooth' });
     } catch (e) {
-alert(e.message);
+      alert(e.message);
     }
     btn.disabled = false; btn.textContent = 'Check my CV';
   });
