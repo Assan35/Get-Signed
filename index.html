@@ -16,6 +16,7 @@
   .drop:hover, .drop.over, .drop:focus-within { border-color: #9d85ff; background: #17171b; }
   .drop input { position: absolute; opacity: 0; width: 1px; height: 1px; }
   .note { color: #a5a5b0; font-size: 14px; margin: 0 0 10px; }
+  .privacy { margin: 10px 0 0; line-height: 1.45; color: #d6d6de; }
   button { margin-top: 20px; width: 100%; padding: 16px; font-size: 17px; font-weight: 700; border: 0; border-radius: 10px; background: #6f4ef2; color: white; cursor: pointer; }
   button:disabled { opacity: .5; }
   #result { margin-top: 28px; padding: 20px; border-radius: 12px; background: #17171b; border: 1px solid #2a2a31; display: none; }
@@ -36,6 +37,7 @@
   </label>
   <p class="note" id="status" role="status">Or paste the text in the box below.</p>
   <textarea id="cv" placeholder="Your CV text appears here"></textarea>
+  <p class="note privacy">Before you check: delete your phone number, email and home address from the box above. We don't need them. Your CV is checked by AI, not a person. The text is sent to our AI provider, Anthropic, which normally deletes it within 30 days. Get Signed doesn't save a copy.</p>
 
   <label for="job">Paste the job advert</label>
   <textarea id="job" placeholder="Paste the job description here"></textarea>
