@@ -19,6 +19,9 @@
   .privacy { margin: 10px 0 0; line-height: 1.45; color: #d6d6de; }
   button { margin-top: 20px; width: 100%; padding: 16px; font-size: 17px; font-weight: 700; border: 0; border-radius: 10px; background: #6f4ef2; color: white; cursor: pointer; }
   button:disabled { opacity: .5; }
+  .second { margin-top: 12px; background: transparent; border: 2px solid #6f4ef2; }
+  #letterBox { margin-top: 28px; display: none; }
+  #letter { min-height: 420px; line-height: 1.5; }
   #result { margin-top: 28px; padding: 20px; border-radius: 12px; background: #17171b; border: 1px solid #2a2a31; display: none; }
   .score { font-size: 56px; font-weight: 800; color: #9d85ff; }
   h3 { margin: 22px 0 8px; }
@@ -43,6 +46,7 @@
   <textarea id="job" placeholder="Paste the job description here"></textarea>
 
   <button id="go">Check my CV</button>
+  <button id="write" class="second">Write my cover letter</button>
 
   <div id="result">
     <div>Match score</div>
@@ -51,6 +55,13 @@
     <ul id="missing"></ul>
     <h3>Stronger bullet points</h3>
     <ul id="bullets"></ul>
+  </div>
+
+  <div id="letterBox">
+    <label for="letter">Your cover letter</label>
+    <p class="note">Read it through and change anything that doesn't sound like you.</p>
+    <textarea id="letter"></textarea>
+    <button id="copy" class="second">Copy letter</button>
   </div>
 </div>
 
@@ -141,6 +152,40 @@
       alert(e.message);
     }
     btn.disabled = false; btn.textContent = 'Check my CV';
+  });
+
+  const writeBtn = $('write');
+  writeBtn.addEventListener('click', async () => {
+    const cv = $('cv').value.trim();
+    const job = $('job').value.trim();
+    if (!cv || !job) { alert('Add both your CV and the job advert.'); return; }
+    writeBtn.disabled = true; writeBtn.textContent = 'Writing...';
+    try {
+      const res = await fetch('/api/letter', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ cv, job })
+      });
+      const data = await res.json();
+      if (data.error) throw new Error(data.error);
+      $('letter').value = data.letter;
+      $('letterBox').style.display = 'block';
+      $('letterBox').scrollIntoView({ behavior: 'smooth' });
+    } catch (e) {
+      alert(e.message);
+    }
+    writeBtn.disabled = false; writeBtn.textContent = 'Write my cover letter';
+  });
+
+  $('copy').addEventListener('click', async () => {
+    try {
+      await navigator.clipboard.writeText($('letter').value);
+      $('copy').textContent = 'Copied';
+    } catch (e) {
+      $('letter').select();
+      $('copy').textContent = 'Press Command and C to copy';
+    }
+    setTimeout(() => { $('copy').textContent = 'Copy letter'; }, 2500);
   });
 </script>
 </body>
