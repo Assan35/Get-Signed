@@ -7,18 +7,22 @@
 <title>Privacy | Get Signed</title>
 <style>
   @font-face {
-    font-family: 'Archivo'; font-weight: 100 900; font-stretch: 62% 125%; font-display: swap;
-    src: url('https://cdn.jsdelivr.net/npm/@fontsource-variable/archivo@6.0.2/files/archivo-latin-wdth-normal.woff2') format('woff2');
+    font-family: 'Unbounded'; font-weight: 200 900; font-display: swap;
+    src: url('https://cdn.jsdelivr.net/npm/@fontsource-variable/unbounded@6.0.2/files/unbounded-latin-wght-normal.woff2') format('woff2');
+  }
+  @font-face {
+    font-family: 'Outfit'; font-weight: 100 900; font-display: swap;
+    src: url('https://cdn.jsdelivr.net/npm/@fontsource-variable/outfit@6.0.1/files/outfit-latin-wght-normal.woff2') format('woff2');
   }
   :root { --purple: #7a22ff; --ink: #2b0a5c; --yellow: #ffd640; }
   * { box-sizing: border-box; }
-  body { margin: 0; font-family: 'Archivo', 'Helvetica Neue', Arial, sans-serif; font-size: 18px; line-height: 1.55; background: #faf6ff; color: var(--ink); }
+  body { margin: 0; font-family: 'Outfit', 'Helvetica Neue', Arial, sans-serif; font-size: 18px; line-height: 1.55; background: #faf6ff; color: var(--ink); }
   .in { max-width: 760px; margin: 0 auto; padding: 0 20px; }
   header { background: var(--purple); color: #fff; padding: 26px 0 40px; }
   header a { color: #fff; font-weight: 750; }
-  h1, h2 { font-stretch: 118%; font-weight: 850; line-height: 1.08; letter-spacing: -0.02em; }
-  h1 { font-size: clamp(38px, 9vw, 60px); margin: 26px 0 0; }
-  h2 { font-size: 25px; margin: 44px 0 10px; }
+  h1, h2 { font-family: 'Unbounded', 'Arial Black', sans-serif; font-weight: 800; line-height: 1.15; letter-spacing: -0.03em; }
+  h1 { font-size: clamp(32px, 8vw, 50px); margin: 26px 0 0; }
+  h2 { font-size: 21px; margin: 44px 0 10px; }
   p, ul { margin: 0 0 14px; }
   ul { padding-left: 22px; }
   li { margin-bottom: 8px; }
@@ -54,7 +58,7 @@
   <ul>
     <li><b>Your CV and the job advert.</b> When you press a button, we send the text to the AI so it can score your CV, suggest changes, write your letter or suggest jobs.</li>
     <li><b>Your uploaded file.</b> It's opened inside your own browser. Only the text is sent, and only when you press a button.</li>
-    <li><b>Your town.</b> It's only used in the links to job sites. It isn't sent to the AI unless it's in your CV or the advert.</li>
+    <li><b>Your town.</b> It's only used in the links to job sites and Google. It isn't sent to the AI unless it's in your CV or the advert.</li>
     <li><b>Your badge.</b> The name and company you type stay in your browser. Nobody sees the badge unless you share it.</li>
     <li><b>Basic technical details.</b> Like every website, ours has to handle things like your IP address and browser type to load the page and stay secure.</li>
   </ul>
@@ -73,7 +77,7 @@
     <li><b>Anthropic</b> runs the AI. Its business terms say it may not train its AI on text sent through paid services like the one we use.</li>
     <li><b>Vercel</b> hosts the website and passes your text to Anthropic. It may keep short-term technical records of visits.</li>
     <li><b>jsDelivr</b> supplies some of the code and fonts the page needs. It can see your IP address, but not your CV.</li>
-    <li><b>Find a Job and Indeed</b> only get involved if you press their links. They'll see the job title and town in the link, and their own privacy rules apply.</li>
+    <li><b>Reed, Totaljobs, LinkedIn, Indeed and Google</b> only get involved if you press their links. They'll see the job title or company and the town in the link, and their own privacy rules apply.</li>
   </ul>
   <p>Some of these companies handle information outside the UK, including in the United States. When they do, UK law requires protections such as approved contract terms. Email us if you'd like to know more about them.</p>
 
