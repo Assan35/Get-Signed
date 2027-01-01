@@ -7,8 +7,13 @@
 <title>Questions | Get Signed</title>
 <style>
   @font-face {
-    font-family: 'Unbounded'; font-weight: 200 900; font-display: swap;
+    font-family: 'Unbounded'; font-weight: 200 900; font-display: swap; unicode-range: U+0-69, U+6B-10FFFF;
     src: url('https://cdn.jsdelivr.net/npm/@fontsource-variable/unbounded@6.0.2/files/unbounded-latin-wght-normal.woff2') format('woff2');
+  }
+  /* Unbounded's own small j has no curl, so borrow one */
+  @font-face {
+    font-family: 'Unbounded'; font-weight: 200 900; font-display: swap; unicode-range: U+6A;
+    src: url('https://cdn.jsdelivr.net/npm/@fontsource/montserrat@6.0.2/files/montserrat-latin-900-normal.woff2') format('woff2');
   }
   @font-face {
     font-family: 'Outfit'; font-weight: 100 900; font-display: swap;
@@ -51,6 +56,8 @@
   <details><summary>How accurate is the score?</summary><p>Treat it as a guide. It comes from AI, which can get things wrong, and employers all choose differently. A low score doesn't mean you can't apply.</p></details>
   <details><summary>Will the cover letter make things up?</summary><p>We tell the AI to only use what's in your CV, but always read it through before you send it. You're responsible for what you send.</p></details>
   <details><summary>Are the job suggestions real vacancies?</summary><p>They're types of job that suit your CV, not vacancies. Press a job site button to see who's hiring now. The companies we name are ideas, so check their own website for openings.</p></details>
+  <details><summary>Can you match me with one exact job?</summary><p>Yes. Find a job you like, then paste its link under "Found one you like?". We'll read the advert, score it and write your cover letter.</p></details>
+  <details><summary>Why won't a job link work?</summary><p>Some sites don't let other websites read their adverts, and we respect that. Copy the advert's text and paste that in instead.</p></details>
   <details><summary>Why won't my CV upload?</summary><p>We can read PDF and Word .docx files. If yours is a scan or a photo, there's no text for us to read, so paste it in instead.</p></details>
   <details><summary>Why has my progress disappeared?</summary><p>It's saved in the browser you used, not in an account. It won't show on another phone or computer, or after you clear your browser data.</p></details>
   <details><summary>How old do I have to be?</summary><p>18 or over for now, while we're testing.</p></details>

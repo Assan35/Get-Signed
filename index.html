@@ -7,8 +7,13 @@
 <title>Get Signed</title>
 <style>
   @font-face {
-    font-family: 'Unbounded'; font-weight: 200 900; font-display: swap;
+    font-family: 'Unbounded'; font-weight: 200 900; font-display: swap; unicode-range: U+0-69, U+6B-10FFFF;
     src: url('https://cdn.jsdelivr.net/npm/@fontsource-variable/unbounded@6.0.2/files/unbounded-latin-wght-normal.woff2') format('woff2');
+  }
+  /* Unbounded's own small j has no curl, so borrow one */
+  @font-face {
+    font-family: 'Unbounded'; font-weight: 200 900; font-display: swap; unicode-range: U+6A;
+    src: url('https://cdn.jsdelivr.net/npm/@fontsource/montserrat@6.0.2/files/montserrat-latin-900-normal.woff2') format('woff2');
   }
   @font-face {
     font-family: 'Outfit'; font-weight: 100 900; font-display: swap;
@@ -103,6 +108,7 @@
   .match .stamp { margin: 20px 0 4px 4px; font-size: 20px; }
   .slam { animation: slam .38s cubic-bezier(.5, 0, .9, .4) both; }
   @keyframes slam { from { opacity: 0; transform: rotate(-16deg) scale(3); } 70% { opacity: 1; transform: rotate(-7deg) scale(.93); } to { transform: rotate(-7deg) scale(1); } }
+  #ready:not(:empty) { margin-top: 18px; font-weight: 600; }
   .lists { display: grid; gap: 28px; margin-top: 28px; }
   .lists ul { margin: 10px 0 0; padding-left: 20px; }
   .lists li { margin-bottom: 9px; }
@@ -130,6 +136,13 @@
   .jobs :focus-visible { outline-color: var(--on); }
   .more label { margin: 14px 0 6px; font-weight: 700; }
   .more button { margin-top: 12px; }
+  .found { margin-top: 30px; padding: 26px 24px; background: #eadcff; border-radius: 6px; }
+  .found > p { margin-top: 8px; }
+  .found ol { margin: 16px 0 20px; padding-left: 24px; }
+  .found ol li { margin-bottom: 6px; padding-left: 4px; }
+  .found ol li::marker { font-weight: 800; color: var(--purple); }
+  .found textarea { min-height: 96px; }
+  .found button { margin-top: 12px; }
   #letter { min-height: 440px; margin-top: 14px; }
   .end { margin-top: 56px; padding: 34px 0 60px; background: #eadcff; }
   .note a { color: var(--purple); font-weight: 650; }
@@ -205,7 +218,7 @@
     </div>
     <div>
       <label class="name" for="job">The job advert</label>
-      <textarea id="job" placeholder="Paste the whole job advert here"></textarea>
+      <textarea id="job" placeholder="Paste the job link, or the whole advert"></textarea>
       <label class="name" for="where" style="margin-top:20px">Your town or city (optional)</label>
       <input type="text" id="where" maxlength="60" placeholder="Like Leeds. Used to find jobs near you">
     </div>
@@ -224,6 +237,7 @@
       <div class="meter" id="meter" aria-hidden="true"></div>
       <p class="verdict" id="verdict" role="status"></p>
       <div class="stamp" id="strong" hidden>Strong match</div>
+      <div id="ready" role="status"></div>
     </div>
     <div class="lists">
       <div><h3>What's missing</h3><ul id="missing"></ul></div>
@@ -236,6 +250,20 @@
     <p class="note" id="jobsNote" role="status"></p>
     <div class="acts" id="findRow"><button id="find" class="alt">Search again</button></div>
     <ol class="jobs" id="jobs"></ol>
+    <div class="found" id="found" hidden>
+      <h2>Found one you like?</h2>
+      <p>We'll match you with that exact job and help you go for it.</p>
+      <ol>
+        <li>Open a job site above and pick a job.</li>
+        <li>Copy the link and paste it here.</li>
+        <li>We'll read the advert, score it and write your cover letter.</li>
+      </ol>
+      <label class="name" for="pick">The job you found</label>
+      <textarea id="pick" placeholder="Paste the job link here"></textarea>
+      <p class="note">Some sites, like LinkedIn and Indeed, don't let us open their links. If that happens, paste the advert's text instead.</p>
+      <button id="pickGo">Match me and write my letter</button>
+      <p class="msg" id="pickMsg" role="alert"></p>
+    </div>
   </section>
 
   <section class="out" id="letterBox" hidden>
@@ -423,26 +451,36 @@
   $('drop').addEventListener('drop', e => { e.preventDefault(); $('drop').classList.remove('over'); loadFile(e.dataTransfer.files[0]); });
 
   /* ---------- Talking to the AI ---------- */
-  async function ask(btn, url, waiting) {
-    const cv = $('cv').value.trim(), job = $('job').value.trim();
+  async function send(url, body) {
+    const res = await fetch(url, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
+    const data = await res.json();
+    if (data.error) throw new Error(data.error);
+    return data;
+  }
+  async function ask(btn, url, waiting, spot = 'msg') {
+    const cv = $('cv').value.trim();
+    let job = $('job').value.trim();
     if (!cv || !job) {
-      say('msg', !cv ? 'Add your CV first.' : 'Paste the job advert first.', true);
+      say(spot, !cv ? 'Add your CV first.' : 'Paste the job advert first.', true);
       $(!cv ? 'cv' : 'job').focus();
       return null;
     }
     const label = btn.textContent;
-    $('go').disabled = $('write').disabled = true;
-    btn.textContent = waiting; say('msg', ''); busy(true);
+    $('go').disabled = $('write').disabled = $('pickGo').disabled = true;
+    btn.textContent = waiting; say(spot, ''); busy(true);
     try {
-      const res = await fetch(url, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ cv, job }) });
-      const data = await res.json();
-      if (data.error) throw new Error(data.error);
-      return data;
+      if (/^(https?:\/\/|www\.)\S+$/i.test(job)) {  // a link: fetch the advert first
+        btn.textContent = 'Reading the advert...';
+        const found = await send('/api/advert', { link: job.replace(/^www\./i, 'https://www.') });
+        job = $('job').value = found.advert;
+        btn.textContent = waiting;
+      }
+      return await send(url, { cv, job });
     } catch (e) {
-      say('msg', 'That didn\'t work. ' + e.message, true);
+      say(spot, 'That didn\'t work. ' + e.message, true);
       return null;
     } finally {
-      $('go').disabled = $('write').disabled = false;
+      $('go').disabled = $('write').disabled = $('pickGo').disabled = false;
       btn.textContent = label; busy(false);
     }
   }
@@ -461,7 +499,7 @@
     $('verdict').textContent = '';
     const land = () => {
       drawScore(n); play('hit');
-      $('verdict').textContent = n >= 70 ? 'You fit this one well. Write the letter and send it.'
+      $('verdict').textContent = n >= 70 ? 'You fit this one well. Go for it.'
         : n >= 40 ? 'You\'re in with a chance. Work on the gaps below before you apply.'
         : 'This one\'s a stretch right now. Look below for jobs that suit you better.';
       if (n >= 70) setTimeout(() => {
@@ -485,17 +523,39 @@
     }));
   }
 
-  $('go').addEventListener('click', async () => {
-    const data = await ask($('go'), '/api/check', 'Checking your CV...');
-    if (!data) return;
+  async function check(btn, spot) {
+    $('ready').textContent = '';
+    const data = await ask(btn, '/api/check', 'Checking your CV...', spot);
+    if (!data) return false;
     const n = Math.max(0, Math.min(100, Math.round(Number(data.score) || 0)));
     fill('missing', data.missing); fill('bullets', data.bullets);
     $('result').hidden = false;
     mark('cv'); mark('job'); mark('match');
     goTo('result'); countTo(n);
+    return true;
+  }
+  $('go').addEventListener('click', async () => {
+    if (!await check($('go'))) return;
     $('jobsBox').hidden = false;
     $('jobs').replaceChildren();
     findJobs();
+  });
+  // They found a real advert: score that exact job and keep the blocks as they are
+  $('pickGo').addEventListener('click', async () => {
+    const advert = $('pick').value.trim();
+    if (!advert) { say('pickMsg', 'Paste the job advert first.', true); $('pick').focus(); return; }
+    const before = $('job').value;
+    $('job').value = advert;
+    if (!await check($('pickGo'), 'pickMsg')) { $('job').value = before; return; }
+    $('pick').value = ''; $('letter').value = ''; $('letterBox').hidden = true;
+    ['letter', 'applied', 'signed'].forEach(id => mark(id, false));
+    // Then the letter, without pulling them away from their score
+    $('ready').textContent = 'Writing your cover letter...';
+    const wrote = await writeLetter($('pickGo'), 'pickMsg');
+    const b = document.createElement('button');
+    b.className = 'win'; b.textContent = wrote ? 'See my cover letter' : 'Try the letter again';
+    b.addEventListener('click', () => { if (wrote) goTo('letterBox'); else { $('ready').textContent = ''; goTo('write'); } });
+    $('ready').replaceChildren(b);
   });
 
   /* ---------- Five jobs ---------- */
@@ -592,6 +652,7 @@
     const jobs = Array.isArray(data.jobs) ? data.jobs : [];
     $('jobs').replaceChildren(...jobs.map(jobCard), ...(jobs.length ? [moreCard()] : []));
     $('findRow').hidden = jobs.length > 0;
+    $('found').hidden = !jobs.length;
     $('jobsNote').textContent = jobs.length
       ? 'These are types of job that suit your CV, best fit first. Pick a job site to see who\'s hiring. The companies are ideas, so check if they have openings. Scores are a guide.'
       : 'No ideas came back this time. Press search again.';
@@ -599,14 +660,16 @@
     if (jobs.length) play('added');
   }
   $('find').addEventListener('click', findJobs);
-  $('write').addEventListener('click', async () => {
-    const data = await ask($('write'), '/api/letter', 'Writing...');
-    if (!data) return;
+  async function writeLetter(btn, spot) {
+    const data = await ask(btn, '/api/letter', 'Writing your letter...', spot);
+    if (!data) return false;
     $('letter').value = data.letter;
     $('letterBox').hidden = false;
     mark('cv'); mark('job'); mark('letter');
-    goTo('letterBox'); play('added');
-  });
+    play('added');
+    return true;
+  }
+  $('write').addEventListener('click', async () => { if (await writeLetter($('write'))) goTo('letterBox'); });
   $('copy').addEventListener('click', async () => {
     try { await navigator.clipboard.writeText($('letter').value); $('copy').textContent = 'Copied'; }
     catch (e) { $('letter').select(); $('copy').textContent = 'Selected. Now press copy'; }
@@ -632,7 +695,7 @@
 
   async function drawBadge(name, company) {
     const who = name || 'Me';
-    try { await Promise.all([document.fonts.load('800 100px Unbounded'), document.fonts.load('100px "Mr Dafoe"', who)]); } catch (e) {}
+    try { await Promise.all([document.fonts.load('800 100px Unbounded', 'the job Hired'), document.fonts.load('100px "Mr Dafoe"', who)]); } catch (e) {}
     const c = $('badge').getContext('2d'), F = 'Unbounded, Arial, sans-serif';
     const text = (t, x, y, size, color, max, font) => {
       do { c.font = font ? size + 'px ' + font : '800 ' + size + 'px ' + F; size -= 4; } while (c.measureText(t).width > max && size > 24);

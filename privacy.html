@@ -7,8 +7,13 @@
 <title>Privacy | Get Signed</title>
 <style>
   @font-face {
-    font-family: 'Unbounded'; font-weight: 200 900; font-display: swap;
+    font-family: 'Unbounded'; font-weight: 200 900; font-display: swap; unicode-range: U+0-69, U+6B-10FFFF;
     src: url('https://cdn.jsdelivr.net/npm/@fontsource-variable/unbounded@6.0.2/files/unbounded-latin-wght-normal.woff2') format('woff2');
+  }
+  /* Unbounded's own small j has no curl, so borrow one */
+  @font-face {
+    font-family: 'Unbounded'; font-weight: 200 900; font-display: swap; unicode-range: U+6A;
+    src: url('https://cdn.jsdelivr.net/npm/@fontsource/montserrat@6.0.2/files/montserrat-latin-900-normal.woff2') format('woff2');
   }
   @font-face {
     font-family: 'Outfit'; font-weight: 100 900; font-display: swap;
@@ -57,6 +62,7 @@
   <h2>What we use, and why</h2>
   <ul>
     <li><b>Your CV and the job advert.</b> When you press a button, we send the text to the AI so it can score your CV, suggest changes, write your letter or suggest jobs.</li>
+    <li><b>A job link, if you paste one.</b> Our server opens that page once to read the advert. The job site can see that we visited, but we don't tell it who you are or send it your CV.</li>
     <li><b>Your uploaded file.</b> It's opened inside your own browser. Only the text is sent, and only when you press a button.</li>
     <li><b>Your town.</b> It's only used in the links to job sites and Google. It isn't sent to the AI unless it's in your CV or the advert.</li>
     <li><b>Your badge.</b> The name and company you type stay in your browser. Nobody sees the badge unless you share it.</li>
