@@ -101,19 +101,35 @@
   .lists { display: grid; gap: 28px; margin-top: 28px; }
   .lists ul { margin: 10px 0 0; padding-left: 20px; }
   .lists li { margin-bottom: 9px; }
-  .jobs { list-style: none; margin: 22px 0 0; padding: 0; display: grid; gap: 14px; }
-  .jobs li { display: flex; flex-direction: column; padding: 18px; background: #fff; border-top: 8px solid var(--purple); border-radius: 3px; }
-  .jobs li:first-child { background: var(--yellow); border-color: var(--pink); }
-  .jobs b { font-size: 30px; line-height: 1; font-weight: 850; font-stretch: 115%; }
-  .jobs small { font-size: 15px; }
-  .jobs h3 { margin: 12px 0 4px; line-height: 1.2; overflow-wrap: anywhere; }
-  .jobs p { font-size: 15px; line-height: 1.4; overflow-wrap: anywhere; }
+  .jobs { list-style: none; margin: 22px 0 0; padding: 0; display: grid; gap: 16px; }
+  .jobs li { --on: var(--ink); display: flex; flex-direction: column; min-width: 0; aspect-ratio: 1; padding: 22px; border-radius: 6px; background: var(--yellow); color: var(--on); }
+  .jobs li:nth-child(2) { --on: #fff; background: var(--purple); }
+  .jobs li:nth-child(3) { background: var(--pink); }
+  .jobs li:nth-child(4) { --on: #fff; background: var(--ink); }
+  .jobs li:nth-child(5) { background: #d5bcff; }
+  .jobs li.more { --on: var(--ink); background: #fff; border: 2px dashed var(--purple); justify-content: center; }
+  .jobs li { position: relative; animation: deal .55s cubic-bezier(.2, 1.15, .4, 1) both; animation-delay: calc(var(--n, 0) * .14s); transition: transform .18s; }
+  @keyframes deal { from { opacity: 0; transform: translateY(70px) rotate(9deg) scale(.8); } }
+  .jobs .best { position: absolute; top: -12px; right: -6px; padding: 7px 12px; background: var(--ink); color: #fff; border-radius: 4px; font-size: 16px; font-weight: 800; transform: rotate(5deg); }
+  @media (hover: hover) { .jobs li:not(.more):hover { transform: rotate(-1.5deg) scale(1.025); z-index: 1; } }
+  .jobs .pct { font-size: 17px; font-weight: 650; }
+  .jobs .pct b { margin-right: 6px; font-size: 54px; line-height: 1; font-weight: 850; font-stretch: 118%; letter-spacing: -0.02em; }
+  .jobs h3 { margin: 12px 0 6px; font-size: 21px; line-height: 1.15; font-weight: 800; overflow-wrap: anywhere; }
+  .jobs p { font-size: 15px; line-height: 1.35; overflow-wrap: anywhere; }
   .jobs .why { margin: 10px 0 14px; }
-  .jobs a { margin-top: auto; padding: 11px 0; font-weight: 750; color: var(--purple); text-underline-offset: 3px; }
-  .jobs li:first-child a { color: var(--ink); }
-  .jobs a.credit { margin-top: 0; padding: 0; min-width: 116px; min-height: 24px; align-self: flex-start; font-size: 15px; font-weight: 500; color: var(--ink); }
+  .jobs .links { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 6px 12px; margin-top: auto; }
+  .jobs .links a { color: var(--on); text-underline-offset: 3px; font-size: 14px; }
+  .jobs .links a.go { padding: 11px 16px; border-radius: 4px; background: var(--on); color: var(--ink); font-size: 16px; font-weight: 750; text-decoration: none; }
+  .jobs .links a.go:hover { text-decoration: underline; }
+  .jobs li:nth-child(odd) .links a.go { color: #fff; }
+  .jobs .credit { display: inline-flex; align-items: center; min-height: 44px; }
+  .jobs :focus-visible { outline-color: var(--on); }
+  .more label { margin: 14px 0 6px; font-weight: 700; }
+  .more button { margin-top: 12px; }
   #letter { min-height: 440px; margin-top: 14px; }
   .end { margin-top: 56px; padding: 34px 0 60px; background: #eadcff; }
+  .note a { color: var(--purple); font-weight: 650; }
+  .foot a { display: inline-block; padding: 10px 0; margin-right: 24px; color: var(--ink); font-weight: 650; }
   .end p { margin-top: 10px; max-width: 58ch; }
 
   dialog { width: min(480px, calc(100% - 24px)); max-height: calc(100% - 24px); padding: 26px 22px; border: 0; border-radius: 6px; background: var(--purple); color: #fff; }
@@ -137,9 +153,11 @@
     .match { padding: 34px 36px; }
     .match .stamp { position: absolute; margin: 0; font-size: 34px; right: 40px; top: 44px; }
   }
-  @media (min-width: 960px) { .jobs { grid-template-columns: repeat(5, 1fr); } }
+  @media (min-width: 620px) { .jobs { grid-template-columns: 1fr 1fr; } }
+  @media (min-width: 960px) { .jobs { grid-template-columns: repeat(3, 1fr); } }
   @media (prefers-reduced-motion: reduce) {
-    .mini.busy path, .slam, #badge.slam2 { animation: none; }
+    .mini.busy path, .slam, #badge.slam2, .jobs li { animation: none; }
+    .jobs li:not(.more):hover { transform: none; }
     .sheet, .sheet i::after { transition: none !important; }
   }
 </style>
@@ -179,7 +197,7 @@
       <label class="name" for="cv">Your CV</label>
       <textarea id="cv" placeholder="Upload your CV above, or paste the text here"></textarea>
       <p class="msg" id="status" role="status"></p>
-      <p class="note">Before you check: delete your phone number, email and home address from the box above. We don't need them. Your CV is checked by AI, not a person. The text is sent to our AI provider, Anthropic, which normally deletes it within 30 days. Get Signed doesn't save a copy.</p>
+      <p class="note">Please don't include your phone number, email or home address. Your CV is checked by AI, and we don't save it. See our <a href="/privacy.html">privacy page</a>.</p>
     </div>
     <div>
       <label class="name" for="job">The job advert</label>
@@ -234,6 +252,7 @@
       <button id="again" class="alt">Start another job</button>
     </div>
     <p class="note">Your progress is saved in this browser only. Your CV isn't saved.</p>
+    <p class="foot"><a href="/privacy.html">Privacy</a><a href="/faq.html">Questions</a></p>
   </div>
 </section>
 
@@ -411,7 +430,7 @@
     $('go').disabled = $('write').disabled = true;
     btn.textContent = waiting; say('msg', ''); busy(true);
     try {
-      const res = await fetch(url, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ cv, job, where: $('where').value.trim() }) });
+      const res = await fetch(url, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ cv, job }) });
       const data = await res.json();
       if (data.error) throw new Error(data.error);
       return data;
@@ -476,29 +495,70 @@
   });
 
   /* ---------- Five jobs ---------- */
-  function jobCard(j) {
+  function jobCard(j, n) {
     const li = document.createElement('li');
+    li.style.setProperty('--n', n);
     const add = (tag, text, cls) => {
       if (!text) return null;
       const e = document.createElement(tag); e.textContent = text;
       if (cls) e.className = cls;
       li.append(e); return e;
     };
-    add('b', j.score + '%'); add('small', 'match');
-    add('h3', j.title); add('p', j.company); add('p', j.place); add('p', j.pay);
-    add('p', j.why, 'why');
-    if (/^https:\/\//.test(j.link)) {
-      const a = add('a', 'See this job');
-      a.href = j.link; a.target = '_blank'; a.rel = 'noopener';
-      a.setAttribute('aria-label', 'See this job: ' + j.title);
+    const pct = add('p', ' fit', 'pct'), num = document.createElement('b');
+    num.textContent = j.score + '%'; pct.prepend(num);
+    if (n === 0) add('span', 'Best fit', 'best');
+    if (!calm) {  // count each score up as its card lands
+      const begin = performance.now() + n * 140 + 150;
+      num.textContent = '0%';
+      (function up(now) {
+        const p = Math.min(1, Math.max(0, now - begin) / 700);
+        num.textContent = Math.round(j.score * (1 - Math.pow(1 - p, 3))) + '%';
+        if (p < 1) requestAnimationFrame(up);
+      })(performance.now());
+      setTimeout(() => play('tick'), n * 140 + 150);
     }
-    const c = add('a', 'Jobs by Adzuna', 'credit');
-    c.href = 'https://www.adzuna.co.uk'; c.target = '_blank'; c.rel = 'noopener';
+    add('h3', j.title);
+    add('p', j.what);
+    add('p', j.why, 'why');
+    const row = document.createElement('div'); row.className = 'links'; li.append(row);
+    const link = (text, href, cls) => {
+      const a = document.createElement('a');
+      a.textContent = text; a.href = href; a.className = cls; a.target = '_blank'; a.rel = 'noopener';
+      row.append(a); return a;
+    };
+    const town = $('where').value.trim();
+    const q = encodeURIComponent(j.title), w = encodeURIComponent(town);
+    link('See live jobs', 'https://findajob.dwp.gov.uk/search?q=' + q + '&w=' + w, 'go')
+      .setAttribute('aria-label', 'See live ' + j.title + ' jobs on Find a Job');
+    link('Try Indeed', 'https://uk.indeed.com/jobs?q=' + q + '&l=' + w, 'credit')
+      .setAttribute('aria-label', 'See ' + j.title + ' jobs on Indeed');
+    return li;
+  }
+  // Keep the links pointing at the right town if it changes later
+  function aimLinks() {
+    const w = encodeURIComponent($('where').value.trim());
+    document.querySelectorAll('.jobs .go').forEach(a => { a.href = a.href.replace(/&w=[^&]*$/, '&w=' + w); });
+    document.querySelectorAll('.jobs .credit').forEach(a => { a.href = a.href.replace(/&l=[^&]*$/, '&l=' + w); });
+  }
+  $('where').addEventListener('input', () => { if ($('where2')) $('where2').value = $('where').value; aimLinks(); });
+  // The sixth square: five more ideas, or another town
+  let seenJobs = [];
+  function moreCard() {
+    const li = document.createElement('li'); li.className = 'more'; li.style.setProperty('--n', 5);
+    const h = document.createElement('h3'), l = document.createElement('label'), t = document.createElement('input'), b = document.createElement('button');
+    h.textContent = 'Want more ideas?';
+    l.textContent = 'Your town or city'; l.htmlFor = t.id = 'where2';
+    t.type = 'text'; t.maxLength = 60; t.value = $('where').value;
+    t.addEventListener('input', () => { $('where').value = t.value; aimLinks(); });
+    b.textContent = 'Show me five more';
+    b.addEventListener('click', () => { $('where').value = t.value; $('jobs').replaceChildren(); goTo('jobsBox'); findJobs(true); });
+    li.append(h, l, t, b);
     return li;
   }
   let jobRun = 0;
-  async function findJobs() {
-    $('jobsNote').textContent = 'Looking through live job adverts. This can take half a minute.';
+  async function findJobs(more) {
+    if (more !== true) seenJobs = [];
+    $('jobsNote').textContent = 'Working out which jobs suit you. This can take half a minute.';
     $('jobsNote').classList.remove('bad');
     $('findRow').hidden = true;
     const mine = ++jobRun;
@@ -507,7 +567,7 @@
       const res = await fetch('/api/jobs', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ cv: $('cv').value.trim(), job: $('job').value.trim(), where: $('where').value.trim() })
+        body: JSON.stringify({ cv: $('cv').value.trim(), job: $('job').value.trim(), seen: seenJobs })
       });
       data = await res.json();
       if (data.error) throw new Error(data.error);
@@ -519,11 +579,12 @@
     }
     if (mine !== jobRun) return;  // a newer check has started
     const jobs = Array.isArray(data.jobs) ? data.jobs : [];
-    $('jobs').replaceChildren(...jobs.map(jobCard));
+    $('jobs').replaceChildren(...jobs.map(jobCard), ...(jobs.length ? [moreCard()] : []));
     $('findRow').hidden = jobs.length > 0;
     $('jobsNote').textContent = jobs.length
-      ? 'Best match first. Scores are a guide, based on a short preview of each advert.'
-      : 'Nothing close enough right now. Try a bigger town nearby, or clear the town box.';
+      ? 'These are types of job that suit your CV, best fit first. Press one to see who\'s hiring now. Scores are a guide.'
+      : 'No ideas came back this time. Press search again.';
+    seenJobs.push(...jobs.map(j => j.title));
     if (jobs.length) play('added');
   }
   $('find').addEventListener('click', findJobs);
