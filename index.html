@@ -108,6 +108,15 @@
   .match .stamp { margin: 20px 0 4px 4px; font-size: 20px; }
   .slam { animation: slam .38s cubic-bezier(.5, 0, .9, .4) both; }
   @keyframes slam { from { opacity: 0; transform: rotate(-16deg) scale(3); } 70% { opacity: 1; transform: rotate(-7deg) scale(.93); } to { transform: rotate(-7deg) scale(1); } }
+  .lists .ticks { list-style: none; padding: 0; }
+  .ticks li { display: grid; grid-template-columns: 92px 1fr; gap: 12px; align-items: start; }
+  .ticks b { padding: 3px 0; border-radius: 12px; font-size: 14px; line-height: 1.3; font-weight: 700; text-align: center; }
+  .ticks .yes { background: var(--purple); color: #fff; }
+  .ticks .partly { background: var(--yellow); }
+  .ticks .no { background: #fff; box-shadow: inset 0 0 0 2px var(--pink); }
+  .ticks small { font-size: 15px; color: #5a3d8a; }
+  .held { margin-top: 10px; max-width: 62ch; }
+  .held:empty { display: none; }
   #ready:not(:empty) { margin-top: 18px; font-weight: 600; }
   .lists { display: grid; gap: 28px; margin-top: 28px; }
   .lists ul { margin: 10px 0 0; padding-left: 20px; }
@@ -232,15 +241,21 @@
 
   <section class="out" id="result" hidden>
     <div class="match">
-      <h2>Your match</h2>
+      <h2>Your match for this job</h2>
       <p class="score" id="score">0%</p>
       <div class="meter" id="meter" aria-hidden="true"></div>
       <p class="verdict" id="verdict" role="status"></p>
+      <p class="held" id="held"></p>
+      <p class="held" id="versus" hidden>This score is for this exact advert. Role fit, on the job blocks below, is about that kind of job in general, so the two can differ.</p>
       <div class="stamp" id="strong" hidden>Strong match</div>
       <div id="ready" role="status"></div>
     </div>
     <div class="lists">
-      <div><h3>What's missing</h3><ul id="missing"></ul></div>
+      <div>
+        <h3>Why you got this score</h3>
+        <p class="note">What the advert asks for, and what your CV shows. Must-haves count three times as much as extras.</p>
+        <ul id="missing" class="ticks"></ul>
+      </div>
       <div><h3>Stronger bullet points</h3><ul id="bullets"></ul></div>
     </div>
   </section>
@@ -252,7 +267,7 @@
     <ol class="jobs" id="jobs"></ol>
     <div class="found" id="found" hidden>
       <h2>Found one you like?</h2>
-      <p>We'll match you with that exact job and help you go for it.</p>
+      <p>We'll score you against that exact advert and help you go for it. This score can differ from your role fit, because it goes by what that one employer asks for.</p>
       <ol>
         <li>Open a job site above and pick a job.</li>
         <li>Copy the link and paste it here.</li>
@@ -475,7 +490,13 @@
         job = $('job').value = found.advert;
         btn.textContent = waiting;
       }
-      return await send(url, { cv, job });
+      if (url !== '/api/check') return await send(url, { cv, job });
+      const key = await resultKey(cv, job);
+      const before = key && kept(key);
+      if (before) return before;
+      const fresh = await send(url, { cv, job });
+      if (key) keep(key, fresh);
+      return fresh;
     } catch (e) {
       say(spot, 'That didn\'t work. ' + e.message, true);
       return null;
@@ -523,12 +544,39 @@
     }));
   }
 
+  const WORDS = { yes: 'Got it', partly: 'Partly', no: 'Missing' };
+  function showChecklist(list) {
+    const all = Array.isArray(list) ? list : [];
+    const gaps = ['no', 'partly'].flatMap(met => all.filter(x => x.type === 'must' && x.met === met)).slice(0, 3).map(x => x.need);
+    $('held').textContent = gaps.length ? 'Biggest gaps: ' + gaps.join('; ') + '.' : '';
+    $('missing').replaceChildren(...(Array.isArray(list) ? list : []).map(x => {
+      const li = document.createElement('li'), tag = document.createElement('b'), text = document.createElement('span');
+      tag.textContent = WORDS[x.met] || ''; tag.className = x.met;
+      text.textContent = x.need;
+      if (x.type === 'nice') { const s = document.createElement('small'); s.textContent = ' (extra)'; text.append(s); }
+      li.append(tag, text);
+      return li;
+    }));
+  }
+
+  // Same CV and same advert: show the same result again instead of asking twice.
+  // Results are kept in this tab only and go when it's closed.
+  async function resultKey(cv, job) {
+    try {
+      const flat = t => t.replace(/\s+/g, ' ').trim();
+      const hash = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(flat(cv) + '\u0000' + flat(job)));
+      return 'gs-result-' + [...new Uint8Array(hash)].map(b => b.toString(16).padStart(2, '0')).join('');
+    } catch (e) { return null; }
+  }
+  function kept(key) { try { return JSON.parse(sessionStorage.getItem(key)); } catch (e) { return null; } }
+  function keep(key, data) { try { sessionStorage.setItem(key, JSON.stringify(data)); } catch (e) {} }
+
   async function check(btn, spot) {
     $('ready').textContent = '';
     const data = await ask(btn, '/api/check', 'Checking your CV...', spot);
     if (!data) return false;
     const n = Math.max(0, Math.min(100, Math.round(Number(data.score) || 0)));
-    fill('missing', data.missing); fill('bullets', data.bullets);
+    showChecklist(data.checklist); fill('bullets', data.bullets);
     $('result').hidden = false;
     mark('cv'); mark('job'); mark('match');
     goTo('result'); countTo(n);
@@ -536,6 +584,7 @@
   }
   $('go').addEventListener('click', async () => {
     if (!await check($('go'))) return;
+    $('versus').hidden = true;
     $('jobsBox').hidden = false;
     $('jobs').replaceChildren();
     findJobs();
@@ -547,6 +596,7 @@
     const before = $('job').value;
     $('job').value = advert;
     if (!await check($('pickGo'), 'pickMsg')) { $('job').value = before; return; }
+    $('versus').hidden = false;
     $('pick').value = ''; $('letter').value = ''; $('letterBox').hidden = true;
     ['letter', 'applied', 'signed'].forEach(id => mark(id, false));
     // Then the letter, without pulling them away from their score
@@ -568,9 +618,9 @@
       if (cls) e.className = cls;
       li.append(e); return e;
     };
-    const pct = add('p', ' fit', 'pct'), num = document.createElement('b');
+    const pct = add('p', ' role fit', 'pct'), num = document.createElement('b');
     num.textContent = j.score + '%'; pct.prepend(num);
-    if (n === 0) add('span', 'Best fit', 'best');
+    if (n === 0) add('span', 'Best role fit', 'best');
     if (!calm) {  // count each score up as its card lands
       const begin = performance.now() + n * 140 + 150;
       num.textContent = '0%';
@@ -635,13 +685,13 @@
     const mine = ++jobRun;
     let data;
     try {
-      const res = await fetch('/api/jobs', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ cv: $('cv').value.trim(), job: $('job').value.trim(), seen: seenJobs })
-      });
-      data = await res.json();
-      if (data.error) throw new Error(data.error);
+      const cv = $('cv').value.trim(), job = $('job').value.trim();
+      const key = await resultKey(cv, job + ' jobs ' + seenJobs.join('|'));
+      data = key && kept(key);
+      if (!data) {
+        data = await send('/api/jobs', { cv, job, seen: seenJobs });
+        if (key) keep(key, data);
+      }
     } catch (e) {
       if (mine !== jobRun) return;
       say('jobsNote', 'That didn\'t work. ' + e.message, true);
@@ -654,7 +704,7 @@
     $('findRow').hidden = jobs.length > 0;
     $('found').hidden = !jobs.length;
     $('jobsNote').textContent = jobs.length
-      ? 'These are types of job that suit your CV, best fit first. Pick a job site to see who\'s hiring. The companies are ideas, so check if they have openings. Scores are a guide.'
+      ? 'Role fit shows how well your CV suits that kind of job in general. Each real advert asks for different things, so your score for one exact job can be higher or lower. Companies are ideas, so check if they have openings.'
       : 'No ideas came back this time. Press search again.';
     seenJobs.push(...jobs.map(j => j.title));
     if (jobs.length) play('added');
