@@ -103,6 +103,11 @@
   .meter { display: grid; grid-template-columns: repeat(24, 1fr); gap: 4px; height: 44px; margin: 14px 0 16px; }
   .meter i { background: #553088; border-radius: 1px; }
   .meter i.on { background: var(--yellow); }
+  .working .score, .working #ready { visibility: hidden; }
+  .working .score { height: 0.35em; }
+  .working .meter i { background: var(--yellow); animation: wave 1.2s ease-in-out infinite; animation-delay: calc(var(--i) * .05s); }
+  .working ~ section, .working .lists { opacity: .35; }
+  @keyframes wave { 0%, 100% { opacity: .18; } 45% { opacity: 1; } }
   .verdict { font-size: 19px; max-width: 46ch; }
   .stamp { display: inline-block; padding: 9px 14px; border: 5px solid currentColor; border-radius: 6px; transform: rotate(-7deg); color: var(--pink); }
   .match .stamp { margin: 20px 0 4px 4px; font-size: 20px; }
@@ -145,6 +150,24 @@
   .jobs :focus-visible { outline-color: var(--on); }
   .more label { margin: 14px 0 6px; font-weight: 700; }
   .more button { margin-top: 12px; }
+  .lead2 { margin: 8px 0 22px; max-width: 62ch; }
+  .gaps { list-style: none; margin: 14px 0 22px; padding: 0; max-width: 720px; }
+  .gaps li { padding: 12px 0; border-bottom: 2px solid var(--line); }
+  .gaps label { display: flex; gap: 12px; align-items: center; min-height: 32px; font-weight: 600; cursor: pointer; }
+  .gaps input[type=checkbox] { flex: none; width: 24px; height: 24px; margin: 0; accent-color: var(--purple); }
+  .gaps input[type=text] { margin: 8px 0 4px 36px; width: calc(100% - 36px); }
+  .paper { margin-top: 14px; max-width: 780px; padding: clamp(22px, 5vw, 52px); background: #fff; border: 2px solid var(--line); border-radius: 3px; color: #17112b; font: 17px/1.5 'Outfit', Arial, sans-serif; overflow-wrap: anywhere; }
+  .paper:focus { outline: none; border-color: var(--purple); }
+  .paper h1, .paper h2 { font-family: 'Outfit', Arial, sans-serif; letter-spacing: 0; line-height: 1.2; }
+  .paper h1 { font-size: 32px; font-weight: 800; }
+  .paper h2 { margin: 24px 0 8px; padding-bottom: 4px; border-bottom: 2px solid var(--purple); font-size: 20px; font-weight: 700; }
+  .paper h3 { margin-top: 14px; font-size: 17px; font-weight: 700; }
+  .paper p { margin-top: 6px; }
+  .paper ul { margin: 6px 0 0; padding-left: 20px; }
+  .paper li { margin-bottom: 4px; }
+  .gap3 { margin-top: 30px; }
+  #changes { margin: 10px 0 0; padding-left: 20px; }
+  #changes li { margin-bottom: 8px; }
   .found { margin-top: 30px; padding: 26px 24px; background: #eadcff; border-radius: 6px; }
   .found > p { margin-top: 8px; }
   .found ol { margin: 16px 0 20px; padding-left: 24px; }
@@ -182,7 +205,8 @@
   @media (min-width: 620px) { .jobs { grid-template-columns: 1fr 1fr; } }
   @media (min-width: 960px) { .jobs { grid-template-columns: repeat(3, 1fr); } }
   @media (prefers-reduced-motion: reduce) {
-    .mini.busy path, .slam, #badge.slam2, .jobs li { animation: none; }
+    .working .meter i { opacity: .5; }
+    .mini.busy path, .working .meter i, .slam, #badge.slam2, .jobs li { animation: none; }
     .jobs li:not(.more):hover { transform: none; }
     .sheet, .sheet i::after { transition: none !important; }
   }
@@ -257,6 +281,28 @@
         <ul id="missing" class="ticks"></ul>
       </div>
       <div><h3>Stronger bullet points</h3><ul id="bullets"></ul></div>
+    </div>
+  </section>
+
+  <section class="out" id="cvBox" hidden>
+    <h2>Make your CV fit this job</h2>
+    <p class="lead2">We'll reword your CV for this advert. We won't make anything up, so tell us if we've missed something you've really done.</p>
+    <div id="gapsBox">
+      <h3>Have you done any of these?</h3>
+      <p class="note">The advert asks for them, but your CV doesn't clearly show them. Only tick what's true, because you could be asked about it in an interview.</p>
+      <ul class="gaps" id="gaps"></ul>
+    </div>
+    <button id="tailor">Write my new CV</button>
+    <p class="msg" id="cvMsg" role="alert"></p>
+    <div id="newCv" hidden>
+      <p class="note" id="cvHelp">Click anywhere on your CV to change it. Read every line before you send it.</p>
+      <p class="msg bad" id="cvCheck"></p>
+      <div class="paper" id="paper" contenteditable="true" role="textbox" aria-multiline="true" aria-label="Your new CV"></div>
+      <div class="acts">
+        <button id="cvWord">Download as Word</button>
+        <button id="cvCopy" class="alt">Copy CV</button>
+      </div>
+      <div id="changesBox"><h3 class="gap3">What we changed</h3><ul id="changes"></ul></div>
     </div>
   </section>
 
@@ -419,7 +465,19 @@
 
   function busy(on) { $('mini').classList.toggle('busy', on); }
   function say(id, text, bad) { $(id).textContent = text; $(id).classList.toggle('bad', !!bad); }
-  function goTo(id) { $(id).scrollIntoView({ behavior: calm ? 'auto' : 'smooth' }); }
+  let moved = 0;  // counts the person's own scrolling, so we never fight it
+  ['wheel', 'touchmove', 'keydown'].forEach(e => addEventListener(e, () => moved++, { passive: true }));
+  function goTo(id) {
+    const before = moved;
+    const off = () => $(id).getBoundingClientRect().top - 90;
+    const go = behavior => scrollTo({ top: Math.max(0, scrollY + off()), behavior });
+    // Wait for the page to settle, since a smooth scroll stops if things move under it
+    requestAnimationFrame(() => requestAnimationFrame(() => go(calm ? 'auto' : 'smooth')));
+    setTimeout(() => {
+      const atEnd = scrollY + innerHeight >= document.documentElement.scrollHeight - 4;
+      if (moved === before && Math.abs(off()) > 60 && !(atEnd && off() > 0)) go('auto');
+    }, 1100);
+  }
 
   /* ---------- CV upload ---------- */
   async function readPdf(buffer) {
@@ -472,7 +530,7 @@
     if (data.error) throw new Error(data.error);
     return data;
   }
-  async function ask(btn, url, waiting, spot = 'msg') {
+  async function ask(btn, url, waiting, spot = 'msg', extra) {
     const cv = $('cv').value.trim();
     let job = $('job').value.trim();
     if (!cv || !job) {
@@ -481,7 +539,7 @@
       return null;
     }
     const label = btn.textContent;
-    $('go').disabled = $('write').disabled = $('pickGo').disabled = true;
+    $('go').disabled = $('write').disabled = $('pickGo').disabled = $('tailor').disabled = true;
     btn.textContent = waiting; say(spot, ''); busy(true);
     try {
       if (/^(https?:\/\/|www\.)\S+$/i.test(job)) {  // a link: fetch the advert first
@@ -490,7 +548,7 @@
         job = $('job').value = found.advert;
         btn.textContent = waiting;
       }
-      if (url !== '/api/check') return await send(url, { cv, job });
+      if (url !== '/api/check') return await send(url, { cv, job, ...extra });
       const key = await resultKey(cv, job);
       const before = key && kept(key);
       if (before) return before;
@@ -501,12 +559,12 @@
       say(spot, 'That didn\'t work. ' + e.message, true);
       return null;
     } finally {
-      $('go').disabled = $('write').disabled = $('pickGo').disabled = false;
+      $('go').disabled = $('write').disabled = $('pickGo').disabled = $('tailor').disabled = false;
       btn.textContent = label; busy(false);
     }
   }
 
-  $('meter').append(...Array.from({ length: 24 }, () => document.createElement('i')));
+  $('meter').append(...Array.from({ length: 24 }, (x, i) => { const b = document.createElement('i'); b.style.setProperty('--i', i); return b; }));
   function drawScore(n) {
     $('score').textContent = n + '%';
     [...$('meter').children].forEach((b, i) => {
@@ -571,12 +629,38 @@
   function kept(key) { try { return JSON.parse(sessionStorage.getItem(key)); } catch (e) { return null; } }
   function keep(key, data) { try { sessionStorage.setItem(key, JSON.stringify(data)); } catch (e) {} }
 
+  // While we work, show it where the score will appear
+  let workTimer;
+  function working(on) {
+    clearInterval(workTimer);
+    $('result').classList.toggle('working', on);
+    if (!on) return;
+    run++;
+    const lines = ['Reading the advert...', 'Listing what they ask for...', 'Checking your CV for each one...', 'Adding up your score...'];
+    let i = 0;
+    $('strong').hidden = $('versus').hidden = true;
+    $('held').textContent = '';
+    $('verdict').textContent = lines[0];
+    workTimer = setInterval(() => { i = Math.min(i + 1, lines.length - 1); $('verdict').textContent = lines[i]; }, 3500);
+  }
+  let shownBefore = null;  // the last good result, put back if a new check fails
   async function check(btn, spot) {
     $('ready').textContent = '';
+    const filled = $('cv').value.trim() && $('job').value.trim();
+    if (filled) { $('result').hidden = false; working(true); goTo('result'); }
     const data = await ask(btn, '/api/check', 'Checking your CV...', spot);
-    if (!data) return false;
+    working(false);
+    if (!data) {
+      if (!filled) return false;
+      if (shownBefore) { showChecklist(shownBefore.checklist); countTo(shownBefore.score); }
+      else $('result').hidden = true;
+      goTo(spot || 'msg');
+      return false;
+    }
+    shownBefore = data;
     const n = Math.max(0, Math.min(100, Math.round(Number(data.score) || 0)));
     showChecklist(data.checklist); fill('bullets', data.bullets);
+    setUpTailor(data.checklist);
     $('result').hidden = false;
     mark('cv'); mark('job'); mark('match');
     goTo('result'); countTo(n);
@@ -726,6 +810,102 @@
     setTimeout(() => { $('copy').textContent = 'Copy letter'; }, 2500);
   });
 
+  /* ---------- New CV ---------- */
+  function setUpTailor(list) {
+    const gaps = (Array.isArray(list) ? list : []).filter(x => x.met !== 'yes');
+    $('gapsBox').hidden = !gaps.length;
+    $('gaps').replaceChildren(...gaps.map((x, n) => {
+      const li = document.createElement('li'), label = document.createElement('label');
+      const tick = document.createElement('input'), proof = document.createElement('input'), text = document.createElement('span');
+      tick.type = 'checkbox'; text.textContent = x.need; label.append(tick, text);
+      proof.type = 'text'; proof.maxLength = 300; proof.hidden = true;
+      proof.placeholder = 'Where or how? Like: ran the Instagram for my college club';
+      proof.setAttribute('aria-label', 'Where or how have you done this: ' + x.need);
+      tick.addEventListener('change', () => { proof.hidden = !tick.checked; if (tick.checked) proof.focus(); });
+      li.append(label, proof);
+      li.read = () => tick.checked ? { need: x.need, proof: proof.value.trim(), box: proof } : null;
+      return li;
+    }));
+    $('newCv').hidden = true; $('cvBox').hidden = false;
+    $('tailor').textContent = 'Write my new CV';
+    say('cvMsg', '');
+  }
+  function drawCv(cv) {
+    const out = [], add = (tag, text) => { if (text) { const e = document.createElement(tag); e.textContent = text; out.push(e); } };
+    add('h1', cv.name || 'Your name');
+    add('p', '[Add your phone, email and town here]');
+    add('p', cv.summary);
+    (cv.sections || []).forEach(sec => {
+      add('h2', sec.heading);
+      (sec.items || []).forEach(i => {
+        add('h3', i.title); add('p', i.detail);
+        if (i.bullets && i.bullets.length) {
+          const ul = document.createElement('ul');
+          i.bullets.forEach(b => { const li = document.createElement('li'); li.textContent = b; ul.append(li); });
+          out.push(ul);
+        }
+      });
+    });
+    $('paper').replaceChildren(...out);
+  }
+  $('tailor').addEventListener('click', async () => {
+    const ticked = [...$('gaps').children].map(li => li.read()).filter(Boolean);
+    const empty = ticked.find(x => !x.proof);
+    if (empty) { say('cvMsg', 'Say where or how you did it, or untick it.', true); empty.box.focus(); return; }
+    const data = await ask($('tailor'), '/api/cv', 'Writing your CV...', 'cvMsg', { confirmed: ticked.map(({ need, proof }) => ({ need, proof })) });
+    if (!data) return;
+    drawCv(data.cv);
+    fill('changes', data.changes); $('changesBox').hidden = !(data.changes || []).length;
+    $('cvCheck').textContent = (data.check || []).length ? 'Check these numbers, because we couldn\'t find them in what you gave us: ' + data.check.join(', ') + '.' : '';
+    $('newCv').hidden = false; $('tailor').textContent = 'Write it again';
+    play('added'); goTo('newCv');
+  });
+  // Paste as plain text so the layout stays clean
+  $('paper').addEventListener('paste', e => {
+    e.preventDefault();
+    document.execCommand('insertText', false, (e.clipboardData || window.clipboardData).getData('text/plain'));
+  });
+  const stillBlank = () => /\[Add your phone/.test($('paper').textContent);
+  $('cvCopy').addEventListener('click', async () => {
+    try { await navigator.clipboard.writeText($('paper').innerText); $('cvCopy').textContent = 'Copied'; }
+    catch (e) { getSelection().selectAllChildren($('paper')); $('cvCopy').textContent = 'Selected. Now press copy'; }
+    setTimeout(() => { $('cvCopy').textContent = 'Copy CV'; }, 2500);
+  });
+  function loadScript(src) {
+    return new Promise((ok, no) => {
+      if (window.docx) return ok();
+      const el = document.createElement('script'); el.src = src; el.onload = ok; el.onerror = no; document.head.append(el);
+    });
+  }
+  $('cvWord').addEventListener('click', async () => {
+    try {
+      await loadScript('https://cdn.jsdelivr.net/npm/docx@8.5.0/build/index.umd.js');
+      const D = window.docx, lines = [];
+      const line = (text, size, more = {}) => {
+        const { bold, ...rest } = more;
+        text = text.replace(/\s+/g, ' ').trim();
+        if (text) lines.push(new D.Paragraph({ children: [new D.TextRun({ text, bold, size, font: 'Arial', color: '17112B' })], ...rest }));
+      };
+      const walk = node => [...node.childNodes].forEach(n => {
+        const tag = n.nodeName;
+        if (tag === 'H1') line(n.textContent, 36, { bold: true, heading: D.HeadingLevel.TITLE, alignment: D.AlignmentType.LEFT, spacing: { after: 60 } });
+        else if (tag === 'H2') line(n.textContent, 26, { bold: true, heading: D.HeadingLevel.HEADING_1, keepNext: true, spacing: { before: 280, after: 100 }, border: { bottom: { style: 'single', size: 8, color: '7A22FF', space: 3 } } });
+        else if (tag === 'H3') line(n.textContent, 22, { bold: true, heading: D.HeadingLevel.HEADING_2, keepNext: true, spacing: { before: 140, after: 40 } });
+        else if (tag === 'LI') line(n.textContent, 22, { bullet: { level: 0 }, spacing: { after: 40 } });
+        else if (n.nodeType === 3 || tag === 'P' || (tag === 'DIV' && !n.querySelector('h1,h2,h3,p,ul,div'))) line(n.textContent, 22, { spacing: { after: 80 } });
+        else walk(n);
+      });
+      walk($('paper'));
+      const doc = new D.Document({ title: 'CV', sections: [{ properties: { page: { size: { width: 11906, height: 16838 }, margin: { top: 1080, bottom: 1080, left: 1080, right: 1080 } } }, children: lines }] });
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(await D.Packer.toBlob(doc)); a.download = 'My CV.docx'; a.click();
+      setTimeout(() => URL.revokeObjectURL(a.href), 5000);
+      say('cvMsg', stillBlank() ? 'Downloaded. Add your phone, email and town before you send it.' : 'Downloaded.');
+    } catch (e) {
+      say('cvMsg', 'The Word file didn\'t work. Use Copy CV and paste it into a document instead.', true);
+    }
+  });
+
   /* ---------- Applied, signed, start again ---------- */
   $('applied').addEventListener('click', () => { mark('applied'); play('hit'); });
   $('hired').addEventListener('click', () => {
@@ -734,9 +914,9 @@
   });
   document.querySelectorAll('[data-close]').forEach(b => b.addEventListener('click', () => $('signed').close()));
   $('again').addEventListener('click', () => {
-    run++; jobRun++;
+    run++; jobRun++; shownBefore = null;
     $('job').value = ''; $('letter').value = '';
-    $('result').hidden = $('letterBox').hidden = $('jobsBox').hidden = true;
+    $('result').hidden = $('letterBox').hidden = $('jobsBox').hidden = $('cvBox').hidden = true;
     say('msg', '');
     ['job', 'match', 'letter', 'applied', 'signed'].forEach(id => mark(id, false));
     mark('cv', $('cv').value.trim().length > 20);
