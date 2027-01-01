@@ -72,6 +72,7 @@ ${job}
       body: JSON.stringify({
         model: 'claude-sonnet-5',
         max_tokens: 6000,
+        thinking: { type: 'disabled' }, // answer straight away: the checklist steps do the work
         messages: [{ role: 'user', content: prompt }]
       })
     });
