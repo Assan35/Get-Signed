@@ -212,7 +212,7 @@
   <section class="out" id="jobsBox" hidden>
     <h2>Jobs you could get</h2>
     <p class="note" id="jobsNote" role="status"></p>
-    <div class="acts" id="findRow"><button id="find" class="alt">Find jobs that suit me</button></div>
+    <div class="acts" id="findRow"><button id="find" class="alt">Search again</button></div>
     <ol class="jobs" id="jobs"></ol>
   </section>
 
@@ -400,7 +400,7 @@
   $('drop').addEventListener('drop', e => { e.preventDefault(); $('drop').classList.remove('over'); loadFile(e.dataTransfer.files[0]); });
 
   /* ---------- Talking to the AI ---------- */
-  async function ask(btn, url, waiting, spot = 'msg') {
+  async function ask(btn, url, waiting) {
     const cv = $('cv').value.trim(), job = $('job').value.trim();
     if (!cv || !job) {
       say('msg', !cv ? 'Add your CV first.' : 'Paste the job advert first.', true);
@@ -408,18 +408,18 @@
       return null;
     }
     const label = btn.textContent;
-    $('go').disabled = $('write').disabled = $('find').disabled = true;
-    btn.textContent = waiting; say('msg', ''); $(spot).classList.remove('bad'); busy(true);
+    $('go').disabled = $('write').disabled = true;
+    btn.textContent = waiting; say('msg', ''); busy(true);
     try {
       const res = await fetch(url, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ cv, job, where: $('where').value.trim() }) });
       const data = await res.json();
       if (data.error) throw new Error(data.error);
       return data;
     } catch (e) {
-      say(spot, 'That didn\'t work. ' + e.message, true);
+      say('msg', 'That didn\'t work. ' + e.message, true);
       return null;
     } finally {
-      $('go').disabled = $('write').disabled = $('find').disabled = false;
+      $('go').disabled = $('write').disabled = false;
       btn.textContent = label; busy(false);
     }
   }
@@ -440,7 +440,7 @@
       drawScore(n); play('hit');
       $('verdict').textContent = n >= 70 ? 'You fit this one well. Write the letter and send it.'
         : n >= 40 ? 'You\'re in with a chance. Work on the gaps below before you apply.'
-        : 'This one\'s a stretch right now. Look below for jobs closer to where you are.';
+        : 'This one\'s a stretch right now. Look below for jobs that suit you better.';
       if (n >= 70) setTimeout(() => {
         if (mine !== run) return;
         $('strong').hidden = false; $('strong').classList.add('slam'); play('stamp');
@@ -470,10 +470,9 @@
     $('result').hidden = false;
     mark('cv'); mark('job'); mark('match');
     goTo('result'); countTo(n);
-    $('jobsBox').hidden = $('findRow').hidden = false;
+    $('jobsBox').hidden = false;
     $('jobs').replaceChildren();
-    $('jobsNote').textContent = 'We can search live job adverts for ones that fit your CV.';
-    if (n < 50) findJobs();
+    findJobs();
   });
 
   /* ---------- Five jobs ---------- */
@@ -497,10 +496,28 @@
     c.href = 'https://www.adzuna.co.uk'; c.target = '_blank'; c.rel = 'noopener';
     return li;
   }
+  let jobRun = 0;
   async function findJobs() {
     $('jobsNote').textContent = 'Looking through live job adverts. This can take half a minute.';
-    const data = await ask($('find'), '/api/jobs', 'Looking...', 'jobsNote');
-    if (!data) return;
+    $('jobsNote').classList.remove('bad');
+    $('findRow').hidden = true;
+    const mine = ++jobRun;
+    let data;
+    try {
+      const res = await fetch('/api/jobs', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ cv: $('cv').value.trim(), job: $('job').value.trim(), where: $('where').value.trim() })
+      });
+      data = await res.json();
+      if (data.error) throw new Error(data.error);
+    } catch (e) {
+      if (mine !== jobRun) return;
+      say('jobsNote', 'That didn\'t work. ' + e.message, true);
+      $('findRow').hidden = false;
+      return;
+    }
+    if (mine !== jobRun) return;  // a newer check has started
     const jobs = Array.isArray(data.jobs) ? data.jobs : [];
     $('jobs').replaceChildren(...jobs.map(jobCard));
     $('findRow').hidden = jobs.length > 0;
@@ -532,7 +549,7 @@
   });
   document.querySelectorAll('[data-close]').forEach(b => b.addEventListener('click', () => $('signed').close()));
   $('again').addEventListener('click', () => {
-    run++;
+    run++; jobRun++;
     $('job').value = ''; $('letter').value = '';
     $('result').hidden = $('letterBox').hidden = $('jobsBox').hidden = true;
     say('msg', '');
